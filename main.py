@@ -1,3 +1,4 @@
+import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox
 import threading
@@ -12,6 +13,12 @@ from library import scan_folder, load_library, save_library, format_duration, ge
 from player_engine import PlayerEngine
 from converter import convert_to_mp3, ffmpeg_available
 from itunes_scanner import get_art_for_track, enrich_tracks
+
+# ── Platform fonts ─────────────────────────────────────────────────────────────
+_MAC = sys.platform == 'darwin'
+FONT_UI    = 'Helvetica Neue' if _MAC else 'Helvetica'
+FONT_MONO  = 'Menlo'          if _MAC else 'Courier'
+FONT_EMOJI = 'Apple Color Emoji' if _MAC else 'Segoe UI Emoji'
 
 # ── Dimensions ────────────────────────────────────────────────────────────────
 W, H = 310, 560
@@ -80,6 +87,7 @@ class PlayerG:
         self.shelf_idx = 0
         self._shelf_art_cache: dict[str, ImageTk.PhotoImage | None] = {}
         self._shelf_offset = 0.0
+        self._came_from_shelf = False
 
         self.album_art_cache: dict[str, ImageTk.PhotoImage] = {}
 
@@ -169,11 +177,11 @@ class PlayerG:
             )
 
         # Wheel button labels
-        btn_font = ('Helvetica', 7, 'bold')
+        btn_font = (FONT_UI, 7, 'bold')
         c.create_text(WHEEL_CX, WHEEL_CY - WHEEL_R + 16, text='MENU', font=btn_font, fill='#555555')
-        c.create_text(WHEEL_CX + WHEEL_R - 14, WHEEL_CY, text='▶▶', font=('Helvetica', 8), fill='#555555')
-        c.create_text(WHEEL_CX - WHEEL_R + 14, WHEEL_CY, text='◀◀', font=('Helvetica', 8), fill='#555555')
-        c.create_text(WHEEL_CX, WHEEL_CY + WHEEL_R - 16, text='▶ ‖', font=('Helvetica', 8), fill='#555555')
+        c.create_text(WHEEL_CX + WHEEL_R - 14, WHEEL_CY, text='▶▶', font=(FONT_UI, 8), fill='#555555')
+        c.create_text(WHEEL_CX - WHEEL_R + 14, WHEEL_CY, text='◀◀', font=(FONT_UI, 8), fill='#555555')
+        c.create_text(WHEEL_CX, WHEEL_CY + WHEEL_R - 16, text='▶ ‖', font=(FONT_UI, 8), fill='#555555')
 
         # Center button
         c.create_oval(
@@ -184,9 +192,9 @@ class PlayerG:
 
         # Volume bar label
         c.create_text(SCREEN_X, SCREEN_Y + SCREEN_H + 18,
-                      text='🔈', font=('Segoe UI Emoji', 9), fill='#888888', anchor='w')
+                      text='🔈', font=(FONT_EMOJI, 9), fill='#888888', anchor='w')
         c.create_text(SCREEN_X + SCREEN_W, SCREEN_Y + SCREEN_H + 18,
-                      text='🔊', font=('Segoe UI Emoji', 9), fill='#888888', anchor='e')
+                      text='🔊', font=(FONT_EMOJI, 9), fill='#888888', anchor='e')
 
         # Vol bar bg
         c.create_rectangle(
@@ -245,11 +253,11 @@ class PlayerG:
         c.create_rectangle(sx, sy, sx + sw, sy + 22,
                             fill='#1A4D8F', outline='', tags='screen')
         c.create_text(sx + sw // 2, sy + 11, text=self.current_menu_title,
-                      font=('Helvetica', 9, 'bold'), fill='#FFFFFF', tags='screen')
+                      font=(FONT_UI, 9, 'bold'), fill='#FFFFFF', tags='screen')
 
         # Battery indicator
         c.create_text(sx + sw - 6, sy + 11,
-                      text='▐▌', font=('Courier', 7), fill='#AADDAA', anchor='e', tags='screen')
+                      text='▐▌', font=(FONT_MONO, 7), fill='#AADDAA', anchor='e', tags='screen')
 
         # Menu rows
         row_h = (sh - 22) // SCREEN_ROWS
@@ -283,7 +291,7 @@ class PlayerG:
             display_label = (hires_badge + ' ' + label[:28]).strip() if hires_badge else label[:32]
             c.create_text(sx + 8, ry + row_h // 2 - (4 if sub else 0),
                           text=display_label, anchor='w',
-                          font=('Helvetica', 8, 'bold' if is_sel else 'normal'),
+                          font=(FONT_UI, 8, 'bold' if is_sel else 'normal'),
                           fill=('#FFDD44' if hires_badge == '★' and not is_sel else
                                 '#44DDFF' if hires_badge == '◈' and not is_sel else txt_col),
                           tags='screen')
@@ -291,12 +299,12 @@ class PlayerG:
             if sub:
                 c.create_text(sx + 8, ry + row_h // 2 + 6,
                               text=sub[:40], anchor='w',
-                              font=('Helvetica', 7), fill=dim_col, tags='screen')
+                              font=(FONT_UI, 7), fill=dim_col, tags='screen')
 
             if isinstance(item, str) and not item.startswith('↩'):
                 c.create_text(sx + sw - 8, ry + row_h // 2,
                               text='›', anchor='e',
-                              font=('Helvetica', 11), fill=dim_col, tags='screen')
+                              font=(FONT_UI, 11), fill=dim_col, tags='screen')
 
         # Scrollbar
         if len(items) > SCREEN_ROWS:
@@ -334,17 +342,17 @@ class PlayerG:
             c.create_rectangle(art_x, art_y, art_x + art_size, art_y + art_size,
                                fill='#1A1A3A', outline='#333355', tags='screen')
             c.create_text(art_x + art_size // 2, art_y + art_size // 2,
-                          text='♪', font=('Segoe UI Emoji', 28), fill='#333366', tags='screen')
+                          text='♪', font=(FONT_EMOJI, 28), fill='#333366', tags='screen')
 
         # Track info (right of art)
         tx = art_x + art_size + 8
         tw = sw - art_size - 14
         c.create_text(tx, art_y + 4, text=title[:20], anchor='nw',
-                      font=('Helvetica', 8, 'bold'), fill='#FFFFFF', width=tw, tags='screen')
+                      font=(FONT_UI, 8, 'bold'), fill='#FFFFFF', width=tw, tags='screen')
         c.create_text(tx, art_y + 18, text=artist[:22], anchor='nw',
-                      font=('Helvetica', 7), fill='#AAAAAA', width=tw, tags='screen')
+                      font=(FONT_UI, 7), fill='#AAAAAA', width=tw, tags='screen')
         c.create_text(tx, art_y + 30, text=album[:22], anchor='nw',
-                      font=('Helvetica', 7), fill='#777777', width=tw, tags='screen')
+                      font=(FONT_UI, 7), fill='#777777', width=tw, tags='screen')
 
         # ── Audiophile format badge ────────────────────────────────────────────
         ai = self.engine.audio_info
@@ -371,20 +379,20 @@ class PlayerG:
         c.create_rectangle(badge_x, badge_y, badge_x + bw, badge_y + 12,
                            fill=badge_col, outline='', tags='screen')
         c.create_text(badge_x + bw // 2, badge_y + 6, text=badge_txt,
-                      font=('Helvetica', 6, 'bold'), fill=badge_fg, tags='screen')
+                      font=(FONT_UI, 6, 'bold'), fill=badge_fg, tags='screen')
 
         if is_ldac:
             lx = badge_x + bw + 4
             c.create_rectangle(lx, badge_y, lx + 32, badge_y + 12,
                                fill='#0D5C1F', outline='', tags='screen')
             c.create_text(lx + 16, badge_y + 6, text='LDAC✓',
-                          font=('Helvetica', 6, 'bold'), fill='#44FF88', tags='screen')
+                          font=(FONT_UI, 6, 'bold'), fill='#44FF88', tags='screen')
 
         if rg != 0.0:
             rg_x = badge_x + bw + (40 if is_ldac else 4)
             rg_label = f'RG{rg:+.1f}'
             c.create_text(rg_x, badge_y + 6, text=rg_label, anchor='w',
-                          font=('Helvetica', 6), fill='#888866', tags='screen')
+                          font=(FONT_UI, 6), fill='#888866', tags='screen')
 
         # Bit depth / sample rate line
         sr = ai.sample_rate or track.get('sample_rate', 44100)
@@ -392,7 +400,7 @@ class PlayerG:
         sr_str = f'{sr // 1000}kHz' if sr >= 1000 else f'{sr}Hz'
         tech_line = f'{bd}bit / {sr_str}' if not is_dsd else 'DSD64/128'
         c.create_text(tx, badge_y + 16, text=tech_line, anchor='nw',
-                      font=('Courier', 6), fill='#55AA55' if is_hires else '#555555', tags='screen')
+                      font=(FONT_MONO, 6), fill='#55AA55' if is_hires else '#555555', tags='screen')
 
         # Status icons
         state = '▶' if self.engine.is_playing else ('‖' if self.engine.is_paused else '■')
@@ -400,7 +408,7 @@ class PlayerG:
         shuf = '⇄' if self.shuffle else ''
         c.create_text(tx, badge_y + 28,
                       text=f'{state}  {rep} {shuf}',
-                      anchor='nw', font=('Helvetica', 10), fill='#4499FF', tags='screen')
+                      anchor='nw', font=(FONT_UI, 10), fill='#4499FF', tags='screen')
 
         # Progress bar
         bar_y = sy + art_y - sy + art_size + 14
@@ -422,29 +430,29 @@ class PlayerG:
 
         # Time stamps
         c.create_text(bar_x1, bar_y + 10, text=format_duration(self._pos),
-                      anchor='nw', font=('Courier', 7), fill='#888888', tags='screen')
+                      anchor='nw', font=(FONT_MONO, 7), fill='#888888', tags='screen')
         c.create_text(bar_x2, bar_y + 10, text=format_duration(self._dur),
-                      anchor='ne', font=('Courier', 7), fill='#888888', tags='screen')
+                      anchor='ne', font=(FONT_MONO, 7), fill='#888888', tags='screen')
 
         # Track number
         n = self.current_track_idx + 1
         total = len(self.playing_list)
         c.create_text(sx + sw // 2, bar_y + 10,
                       text=f'{n} of {total}', anchor='n',
-                      font=('Helvetica', 7), fill='#666666', tags='screen')
+                      font=(FONT_UI, 7), fill='#666666', tags='screen')
 
         # Vol bar
         vol_y = bar_y + 24
         vol_pct = self.engine.volume
         vol_w = int((sw - 40) * vol_pct)
-        c.create_text(sx + 4, vol_y + 4, text='-', font=('Courier', 9, 'bold'),
+        c.create_text(sx + 4, vol_y + 4, text='-', font=(FONT_MONO, 9, 'bold'),
                       fill='#666666', anchor='w', tags='screen')
         c.create_rectangle(sx + 16, vol_y + 1, sx + sw - 16, vol_y + 7,
                            fill='#1A1A1A', outline='#333333', tags='screen')
         if vol_w > 0:
             c.create_rectangle(sx + 16, vol_y + 1, sx + 16 + vol_w, vol_y + 7,
                                fill='#2255AA', outline='', tags='screen')
-        c.create_text(sx + sw - 4, vol_y + 4, text='+', font=('Courier', 9, 'bold'),
+        c.create_text(sx + sw - 4, vol_y + 4, text='+', font=(FONT_MONO, 9, 'bold'),
                       fill='#666666', anchor='e', tags='screen')
 
     def _get_art(self, track: dict) -> ImageTk.PhotoImage | None:
@@ -546,11 +554,11 @@ class PlayerG:
                            fill='#111111', outline='', tags='screen')
         c.create_text(cx, sy + TITLE_H // 2,
                       text=self.shelf_artist[:32],
-                      font=('Helvetica', 8, 'bold'), fill='#DDDDDD', tags='screen')
+                      font=(FONT_UI, 8, 'bold'), fill='#DDDDDD', tags='screen')
 
         if not albums:
             c.create_text(cx, sy + sh // 2, text='No albums',
-                          font=('Helvetica', 9), fill='#444444', tags='screen')
+                          font=(FONT_UI, 9), fill='#444444', tags='screen')
             return
 
         def _draw_card(album_name, left_x, top_y, size, is_main):
@@ -566,7 +574,7 @@ class PlayerG:
                                    tags='screen')
                 note_size = 28 if is_main else 16
                 c.create_text(left_x + size // 2, top_y + size // 2,
-                              text='♪', font=('Segoe UI Emoji', note_size),
+                              text='♪', font=(FONT_EMOJI, note_size),
                               fill='#1A1A55' if is_main else '#111133', tags='screen')
 
         # ── Draw order: outer cards first, then side, then main on top ────────
@@ -613,7 +621,7 @@ class PlayerG:
         album = albums[idx]
         c.create_text(cx, label_y,
                       text=album[:34], anchor='n',
-                      font=('Helvetica', 8, 'bold'), fill='#EEEEEE', tags='screen')
+                      font=(FONT_UI, 8, 'bold'), fill='#EEEEEE', tags='screen')
 
         artist_tracks = [t for t in self.library
                          if t.get('artist') == self.shelf_artist and t.get('album') == album]
@@ -621,7 +629,7 @@ class PlayerG:
         track_count = len(artist_tracks)
         sub = f"{year[:4]}  ·  {track_count} track{'s' if track_count != 1 else ''}"
         c.create_text(cx, label_y + 12, text=sub, anchor='n',
-                      font=('Helvetica', 6), fill='#555555', tags='screen')
+                      font=(FONT_UI, 6), fill='#555555', tags='screen')
 
         # ── Dot indicator ─────────────────────────────────────────────────────
         dots_y = sy + sh - 6
@@ -653,6 +661,7 @@ class PlayerG:
                   and t.get('album') == album]
         tracks.sort(key=lambda t: (t.get('track_num', 0), t.get('title', '').lower()))
         self.shelf_mode = False
+        self._came_from_shelf = True   # back should return to shelf, not menu stack
         self._set_filtered(tracks)
         self._push_menu(album, tracks)
 
@@ -772,6 +781,13 @@ class PlayerG:
             return
         if self.now_playing_active:
             self.now_playing_active = False
+            self._draw_screen()
+            return
+        # If we got here from the shelf, go back to the shelf
+        if self._came_from_shelf:
+            self._came_from_shelf = False
+            self.menu_stack.pop()  # discard the album song-list entry
+            self.shelf_mode = True
             self._draw_screen()
             return
         if self.menu_stack:
@@ -1200,9 +1216,6 @@ class PlayerG:
 
 
 def main():
-    import pygame
-    pygame.init()
-
     # Hidden root keeps taskbar icon alive; actual UI is a Toplevel
     _root = tk.Tk()
     _root.withdraw()

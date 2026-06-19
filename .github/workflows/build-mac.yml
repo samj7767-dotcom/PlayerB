@@ -1,0 +1,65 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Homebrew dependencies
+        run: |
+          brew install ffmpeg portaudio
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install \
+            mutagen \
+            pydub \
+            Pillow \
+            sounddevice \
+            soundfile \
+            numpy \
+            scipy \
+            pyinstaller
+
+      - name: Build macOS .app
+        run: |
+          pyinstaller PlayerG.spec --noconfirm
+
+      - name: Zip the .app
+        run: |
+          cd dist
+          zip -r PlayerG-macOS.zip "Player G.app"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayerG-macOS
+          path: dist/PlayerG-macOS.zip
+          retention-days: 30
+
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PlayerG-macOS.zip
+          name: Player G ${{ github.ref_name }}
+          body: |
+            ## Player G — macOS
+
+            **Requirements:** macOS 12+, [FFmpeg](https://formulae.brew.sh/formula/ffmpeg) for conversion (`brew install ffmpeg`)
+
+            Download `PlayerG-macOS.zip`, unzip, drag **Player G.app** to Applications.

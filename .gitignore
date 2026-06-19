@@ -1,0 +1,28 @@
+# Library cache
+.library_cache.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.spec.bak
+
+# PyInstaller output
+dist/
+build/
+
+# macOS
+.DS_Store
+*.dmg
+
+# Windows
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
